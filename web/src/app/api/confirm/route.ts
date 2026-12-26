@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { callMcpTool, withMcpClient } from "@/lib/mcp";
+import { callMcpTool, isSignedOut, withMcpClient } from "@/lib/mcp";
 import { getToken } from "@/lib/session";
 
 const confirmSchema = z.discriminatedUnion("action", [
@@ -72,6 +72,7 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ result: out.res.data, cart: out.cart });
   } catch (err) {
+    if (isSignedOut(err)) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     console.error("Confirm error:", err);
     return NextResponse.json({ error: "Failed to reach MCP server" }, { status: 502 });
   }

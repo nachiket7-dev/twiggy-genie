@@ -11,6 +11,8 @@ Needs **Node 22.13+** (for `node:sqlite`). Design and safety rules: [ARCHITECTUR
 | API and MCP server | _pending deploy_ | Health: `GET /health`. MCP: `POST /mcp` |
 | Genie web app | https://twiggy-genie-delta-rose.vercel.app | Sign up with any email and an 8+ character password |
 
+The live API runs on a **free** Render instance. It sleeps after 15 idle minutes, so the first request can take about a minute. It has no disk, so accounts, tokens and orders are cleared when it sleeps or restarts; restaurants and dishes are loaded again at startup. If your login or token stops working, sign up or request a token again.
+
 ## Run locally
 
 API and MCP server on `:3000`:
@@ -47,10 +49,11 @@ Restaurants only take orders during their opening hours: 108 of 120 are open 10:
 The API runs on Render and Genie on Vercel. Deploy the API first, because Genie needs its URL.
 
 ### API on Render
-1. In Render, choose **New > Blueprint** and connect this repo. It reads [render.yaml](render.yaml) and asks for no values.
-2. Click **Deploy Blueprint**, then open `https://<your-api>.onrender.com/health`. It should show `{"ok":true}`.
+**Free, as deployed now:** choose **New > Web Service**, connect this repo, and set the runtime to Docker, the region to Singapore and the health check path to `/health`. It needs no environment variables.
 
-This uses a **paid** instance, because Render only attaches disks to paid instances and SQLite needs one to keep accounts and orders.
+**Paid, keeps its data:** choose **New > Blueprint** and connect this repo. [render.yaml](render.yaml) sets up a paid instance with a disk for SQLite, because Render only attaches disks to paid instances.
+
+Then open `https://<your-api>.onrender.com/health`. It should show `{"ok":true}`.
 
 ### Genie on Vercel
 1. In Vercel, choose **Add New > Project** and import this repo.
@@ -87,7 +90,7 @@ The API runs on `:3000` with its database in the `twiggy_data` volume, and Genie
 ## Tests and evals
 
 ```bash
-npm test             # 37 tests, including the real dataset over MCP
+npm test             # 38 tests, including the real dataset over MCP
 npm run typecheck
 npm run eval         # needs the API running and a key in web/.env.local
 ```

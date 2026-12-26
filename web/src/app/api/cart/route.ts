@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { callMcpTool, withMcpClient } from "@/lib/mcp";
+import { callMcpTool, isSignedOut, withMcpClient } from "@/lib/mcp";
 import { getToken } from "@/lib/session";
 
 const updateSchema = z.object({
@@ -16,7 +16,8 @@ export async function GET() {
     const cart = await withMcpClient(token, client => callMcpTool(client, "view_cart", {}));
     if (cart.isError) return NextResponse.json({ error: cart.text || "Failed to load cart" }, { status: 400 });
     return NextResponse.json(cart.data);
-  } catch {
+  } catch (e) {
+    if (isSignedOut(e)) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     return NextResponse.json({ error: "Failed to reach MCP server" }, { status: 502 });
   }
 }
@@ -43,7 +44,8 @@ export async function POST(req: Request) {
       );
     }
     return NextResponse.json(cart.data);
-  } catch {
+  } catch (e) {
+    if (isSignedOut(e)) return NextResponse.json({ error: "Not signed in" }, { status: 401 });
     return NextResponse.json({ error: "Failed to reach MCP server" }, { status: 502 });
   }
 }

@@ -5,6 +5,9 @@ import { TWIGGY_API_URL } from "./config";
 
 export type McpCallResult = { isError: boolean; data: unknown; text: string };
 
+/** True when the API no longer knows this login: it expired, or the server lost its database. */
+export const isSignedOut = (e: unknown): boolean => (e as { code?: unknown } | null)?.code === 401;
+
 /**
  * Opens a short-lived MCP client connected ONLY to our Twiggy /mcp endpoint
  * authenticated as the current user.

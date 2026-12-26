@@ -5,7 +5,7 @@ import { useState, type FormEvent } from "react";
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
 const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 
-export function AuthView({ onAuthenticated }: { onAuthenticated: () => void }) {
+export function AuthView({ notice, onAuthenticated }: { notice: string | null; onAuthenticated: () => void }) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -82,6 +82,7 @@ export function AuthView({ onAuthenticated }: { onAuthenticated: () => void }) {
           </button>
         </div>
 
+        {notice && !error && <div className="alert alert-warn">{notice}</div>}
         {error && <div className="alert alert-err">{error}</div>}
 
         <form onSubmit={handleSubmit}>

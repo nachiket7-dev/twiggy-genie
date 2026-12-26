@@ -3,7 +3,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { API_KEY, genieModel, MAX_STEPS, providerOptions, SYSTEM_PROMPT, TEMPERATURE } from "@/lib/agent";
 import { TWIGGY_API_URL } from "@/lib/config";
-import { loadChatToolsFromMcp } from "@/lib/mcp";
+import { isSignedOut, loadChatToolsFromMcp } from "@/lib/mcp";
 import { chatWait } from "@/lib/rateLimit";
 import { getToken } from "@/lib/session";
 
@@ -83,6 +83,7 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     await closeClient();
+    if (isSignedOut(err)) return Response.json({ error: "Not signed in" }, { status: 401 });
     console.error("Chat error:", err);
     return Response.json({ error: "Genie could not reach the Twiggy server. Please try again." }, { status: 502 });
   }

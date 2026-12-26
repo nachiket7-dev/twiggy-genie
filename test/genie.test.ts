@@ -1,6 +1,8 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { loadChatToolsFromMcp } from "../web/src/lib/mcp.js";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
+import { isSignedOut, loadChatToolsFromMcp, withMcpClient } from "../web/src/lib/mcp.js";
 import { apiUrl } from "../web/src/lib/config.js";
 import { stepCountIs, streamText } from "ai";
 
@@ -102,5 +104,20 @@ describe("API address", () => {
     assert.equal(apiUrl("https://twiggy-api.onrender.com/"), "https://twiggy-api.onrender.com");
     assert.equal(apiUrl(" twiggy-api.onrender.com "), "https://twiggy-api.onrender.com");
     assert.equal(apiUrl("api:3000"), "http://api:3000");
+  });
+});
+
+describe("lost sessions", () => {
+  it("tells a rejected login apart from a server problem", async () => {
+    let status = 401;
+    const server = createServer((_req, res) => res.writeHead(status).end("{}")).listen(0);
+    const url = `http://localhost:${(server.address() as AddressInfo).port}`;
+    try {
+      await assert.rejects(withMcpClient("t", async () => 0, url), e => isSignedOut(e));
+      status = 503;
+      await assert.rejects(withMcpClient("t", async () => 0, url), e => !isSignedOut(e));
+    } finally {
+      server.close();
+    }
   });
 });

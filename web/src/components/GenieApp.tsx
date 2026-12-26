@@ -153,10 +153,19 @@ function ConfirmCard({
 function ChatWorkspace({
   profile,
   onLogout,
+  onExpired,
 }: {
   profile: Profile;
   onLogout: () => void;
+  onExpired: () => void;
 }) {
+  /** Any 401 means the session is gone, so go back to the sign-in page instead of failing on every message. */
+  const sessionFetch = useCallback<typeof fetch>(async (url, init) => {
+    const res = await fetch(url, init);
+    if (res.status === 401) onExpired();
+    return res;
+  }, [onExpired]);
+
   const [input, setInput] = useState("");
   const [cart, setCart] = useState<Cart>({ items: [], total: 0 });
   const [cartError, setCartError] = useState<string | null>(null);
@@ -170,21 +179,21 @@ function ChatWorkspace({
 
   const refreshCart = useCallback(async () => {
     try {
-      const res = await fetch("/api/cart", { cache: "no-store" });
+      const res = await sessionFetch("/api/cart", { cache: "no-store" });
       if (!res.ok) return;
       const data = (await res.json()) as Cart;
       setCart(data);
     } catch {
       // ignore transient refresh failure
     }
-  }, []);
+  }, [sessionFetch]);
 
   useEffect(() => {
     void refreshCart();
   }, [refreshCart]);
 
   const { messages, sendMessage, status, error, setMessages } = useChat<UIMessage>({
-    transport: new DefaultChatTransport({ api: "/api/chat" }),
+    transport: new DefaultChatTransport({ api: "/api/chat", fetch: sessionFetch }),
     onFinish: () => {
       void refreshCart();
     },
@@ -203,7 +212,7 @@ function ChatWorkspace({
     if (!orderId || orderDone) return;
     const timer = setInterval(async () => {
       try {
-        const res = await fetch(`/api/orders/${orderId}`, { cache: "no-store" });
+        const res = await sessionFetch(`/api/orders/${orderId}`, { cache: "no-store" });
         if (!res.ok) return;
         const { status: next } = (await res.json()) as PlacedOrder;
         setPlacedOrder(prev => (prev?.order_id === orderId ? { ...prev, status: next } : prev));
@@ -212,7 +221,7 @@ function ChatWorkspace({
       }
     }, 5000);
     return () => clearInterval(timer);
-  }, [orderId, orderDone]);
+  }, [orderId, orderDone, sessionFetch]);
 
   const isBusy = status === "submitted" || status === "streaming";
 
@@ -234,7 +243,7 @@ function ChatWorkspace({
     setCartError(null);
     setManualPreview(null);
     try {
-      const res = await fetch("/api/cart", {
+      const res = await sessionFetch("/api/cart", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ dish_id, qty }),
@@ -260,7 +269,7 @@ function ChatWorkspace({
     setConfirmBusy(true);
     setConfirmError(null);
     try {
-      const res = await fetch("/api/confirm", {
+      const res = await sessionFetch("/api/confirm", {
         method: "POST",
         headers: {
           "content-type": "application/json",
@@ -593,6 +602,12 @@ function ChatWorkspace({
 export function GenieApp() {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const handleExpired = useCallback(() => {
+    setProfile(null);
+    setNotice("Your session has ended. Please log in again, or sign up if your account is gone.");
+  }, []);
 
   const loadSession = useCallback(async () => {
     setLoading(true);
@@ -624,8 +639,8 @@ export function GenieApp() {
   }
 
   if (!profile) {
-    return <AuthView onAuthenticated={() => void loadSession()} />;
+    return <AuthView notice={notice} onAuthenticated={() => { setNotice(null); void loadSession(); }} />;
   }
 
-  return <ChatWorkspace profile={profile} onLogout={() => setProfile(null)} />;
+  return <ChatWorkspace profile={profile} onLogout={() => setProfile(null)} onExpired={handleExpired} />;
 }
