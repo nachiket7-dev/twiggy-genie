@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { loadChatToolsFromMcp } from "../web/src/lib/mcp.js";
+import { apiUrl } from "../web/src/lib/config.js";
 import { stepCountIs, streamText } from "ai";
 
 process.env.GROQ_API_KEY = "test"; // Read when the module loads. Nothing here calls Groq.
@@ -93,5 +94,13 @@ describe("retrying malformed tool calls", () => {
   it("does not retry other errors", async () => {
     assert.deepEqual(await run([[400, '{"error":"bad request"}']]), { status: 400, temperatures: [0.2] });
     assert.deepEqual(await run([[429, "tool call limit"]]), { status: 429, temperatures: [0.2] });
+  });
+});
+
+describe("API address", () => {
+  it("adds the right scheme when it is missing", () => {
+    assert.equal(apiUrl("https://twiggy-api.onrender.com/"), "https://twiggy-api.onrender.com");
+    assert.equal(apiUrl(" twiggy-api.onrender.com "), "https://twiggy-api.onrender.com");
+    assert.equal(apiUrl("api:3000"), "http://api:3000");
   });
 });

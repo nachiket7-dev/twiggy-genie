@@ -14,7 +14,7 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 ## Status Checklist
 
 ### Done and verified
-- [x] API, MCP server, REST routes, auth, token expiry and rate limits. `npm test`: 36/36. `npm run typecheck` is clean.
+- [x] API, MCP server, REST routes, auth, token expiry and rate limits. `npm test`: 37/37. `npm run typecheck` is clean.
 - [x] Official intent profiles work: `budget` is optional, because 39 of the 40 have none.
 - [x] Search finds dishes, cuisines and restaurant names, including plurals.
 - [x] Every MCP field has its own schema (no `$ref`), and nullable fields use `anyOf`, for clients with limited JSON schema support.
@@ -29,17 +29,17 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 
 ### Not yet tested
 - [ ] OpenAI as the provider.
-- [ ] `render.yaml` on Render. It was checked against Render's documentation, not deployed.
+- [ ] The API on Render (`render.yaml`) and Genie on Vercel (`web/vercel.json`). Both were checked against the documentation, not deployed.
 
 ### Left to do
 - [ ] Start the API and run `npm run eval` between 10:00 and 23:00 IST. It replaces the outdated table in `README.md`. On Groq's free plan it may need a second run the next day.
-- [ ] Push to GitHub, deploy the Render Blueprint, and add both URLs to `README.md`.
+- [ ] Deploy the API to Render and Genie to Vercel, and add both URLs to `README.md`.
 
 ## Key Commands
 ```bash
 npm run seed                 # Seed SQLite from data/*.json
 npm run dev                  # API + MCP server on :3000
-npm test                     # 36 tests
+npm test                     # 37 tests
 npm run typecheck            # src, test and evals
 npm run eval                 # 40 official intents + 7 extra scenarios
 npm run eval -- 1,5,12       # Only these intents; writes nothing

@@ -99,5 +99,5 @@ flowchart LR
 ## Deployment Notes
 
 - SQLite (`DB_PATH`, default `twiggy.db`) requires a persistent volume in production, or migration to Postgres for multi-instance deployments.
-- Rate limiting is in-memory per process and keyed on the connecting IP, so clients behind one proxy (such as Render's) share a limit; place behind a shared store (e.g., Redis) or reverse-proxy rate limiter when running multiple replicas.
+- Rate limiting is in-memory per process and keyed on the connecting IP, so clients behind one proxy (such as Render's) share a limit; Genie's chat limit is also per instance, so on Vercel it is approximate; place behind a shared store (e.g., Redis) or reverse-proxy rate limiter when running multiple replicas.
 - Set `NODE_ENV=production` so Genie's session cookie uses `Secure`, and configure the variables listed in [README.md](README.md#environment-variables).

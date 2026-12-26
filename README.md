@@ -44,13 +44,21 @@ Restaurants only take orders during their opening hours: 108 of 120 are open 10:
 
 ## Deploy
 
-### Render
-1. Push this repo to GitHub.
-2. In Render, choose **New > Blueprint** and pick the repo. It reads [render.yaml](render.yaml).
-3. Enter `GROQ_API_KEY` when asked. Everything else is already set, including the private link from Genie to the API.
-4. Open `https://<twiggy-api>/health` and the Genie URL, then add both to the table above.
+The API runs on Render and Genie on Vercel. Deploy the API first, because Genie needs its URL.
 
-`twiggy-api` uses a **paid** instance, because Render only attaches disks to paid instances and SQLite needs one to keep accounts and orders. `twiggy-genie` uses a free instance, which sleeps after 15 idle minutes and takes about a minute to wake.
+### API on Render
+1. In Render, choose **New > Blueprint** and connect this repo. It reads [render.yaml](render.yaml) and asks for no values.
+2. Click **Deploy Blueprint**, then open `https://<your-api>.onrender.com/health`. It should show `{"ok":true}`.
+
+This uses a **paid** instance, because Render only attaches disks to paid instances and SQLite needs one to keep accounts and orders.
+
+### Genie on Vercel
+1. In Vercel, choose **Add New > Project** and import this repo.
+2. Set **Root Directory** to `web`.
+3. Add two environment variables: `TWIGGY_API_URL` (the Render URL) and `GROQ_API_KEY`.
+4. Deploy, then share the **production** domain. Vercel puts its other deployment URLs behind a login.
+
+[web/vercel.json](web/vercel.json) runs Genie in Singapore, next to the API.
 
 ### Docker Compose
 ```bash
@@ -68,7 +76,7 @@ The API runs on `:3000` with its database in the `twiggy_data` volume, and Genie
 | `AUTH_RATE_LIMIT` | API | `30` | Signup and login requests per window per IP |
 | `EVAL_TOKEN_RATE_LIMIT` | API | `120` | `/api/eval/token` requests per window per IP |
 | `AUTH_RATE_WINDOW_MS` | API | `60000` | Length of that window |
-| `TWIGGY_API_URL` | Genie, evals | `http://localhost:3000` | API address. `host:port` also works |
+| `TWIGGY_API_URL` | Genie, evals | `http://localhost:3000` | API address. Without a scheme, `host:port` uses http and a plain host uses https |
 | `GROQ_API_KEY` | Genie, evals | none | [Groq](https://console.groq.com/keys) key. Set this or `OPENAI_API_KEY` |
 | `OPENAI_API_KEY` | Genie, evals | none | OpenAI key, used when `GROQ_API_KEY` is empty |
 | `OPENAI_BASE_URL` | Genie, evals | OpenAI | With `OPENAI_API_KEY`, any other OpenAI-compatible provider that supports tool calling |
@@ -79,7 +87,7 @@ The API runs on `:3000` with its database in the `twiggy_data` volume, and Genie
 ## Tests and evals
 
 ```bash
-npm test             # 36 tests, including the real dataset over MCP
+npm test             # 37 tests, including the real dataset over MCP
 npm run typecheck
 npm run eval         # needs the API running and a key in web/.env.local
 ```

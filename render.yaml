@@ -1,9 +1,9 @@
-# Render Blueprint. The only value Render asks you for is GROQ_API_KEY.
+# Render Blueprint for the API and MCP server. Genie (web/) is deployed to Vercel; see README.md.
 services:
   - type: web
     name: twiggy-api
     runtime: docker
-    region: singapore # Both services must share a region to use the private network.
+    region: singapore # Genie runs in Vercel's Singapore region (web/vercel.json) to be close to it.
     plan: 0.5c-512mb # Paid. Render only attaches disks to paid instances, and SQLite needs the disk.
     dockerfilePath: ./Dockerfile
     healthCheckPath: /health
@@ -24,21 +24,3 @@ services:
       name: twiggy-data
       mountPath: /data
       sizeGB: 1
-
-  - type: web
-    name: twiggy-genie
-    runtime: docker
-    region: singapore
-    plan: free # Sleeps after 15 idle minutes and takes about a minute to wake. Use 0.5c-512mb to avoid that.
-    rootDir: web
-    dockerfilePath: ./Dockerfile
-    envVars:
-      - key: PORT
-        value: "3001"
-      - key: TWIGGY_API_URL # host:port on the private network; web/src/lib/config.ts adds http://
-        fromService:
-          type: web
-          name: twiggy-api
-          property: hostport
-      - key: GROQ_API_KEY
-        sync: false
