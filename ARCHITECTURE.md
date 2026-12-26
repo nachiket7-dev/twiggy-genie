@@ -96,8 +96,26 @@ flowchart LR
   - `test/security.test.ts` — allergen alias traps, diet rules, corrupt/null allergens, budget flagging & ₹2,000 two-step gate, confirmation expiry/reuse/drift, closed restaurants (including closing mid-checkout), name sanitization & dropped descriptions, token expiry, and rate limiting (`429`).
 - `npm run eval` runs `evals/run.ts`: the 40 official intents in `data/intents.json`, graded on their `expect` fields, plus 7 multi-turn and adversarial scenarios. Safety is checked against the raw dataset, not `guard.ts`, so a bug in the filter shows up as a violation. It writes success, violations, tool calls, latency, cost and full transcripts to `evals/results.json`, and resumes after a provider's daily limit. Requires `GROQ_API_KEY` or `OPENAI_API_KEY`.
 
+## Live Deployment
+
+```mermaid
+flowchart LR
+  User["Browser"] -->|HTTPS| Genie["Genie on Vercel (Singapore)"]
+  Genie -->|"HTTPS, user's bearer token"| Api["API + MCP server on Render (Docker)"]
+  Genie -->|HTTPS| Groq["Groq (openai/gpt-oss-120b)"]
+  Client["Any MCP client"] -->|"HTTPS, bearer token"| Api
+  Api --> Db["SQLite inside the container"]
+```
+
+- **Genie on Vercel** is built from `web/`. `web/vercel.json` sets its region. The Groq key exists only here, on the server side; the API never calls a model.
+- **The API on Render** is built from the root `Dockerfile`, which seeds the database when it is empty.
+- **No disk on the free instance.** It sleeps after 15 idle minutes, and accounts, tokens, carts and orders are lost when it sleeps or restarts. `render.yaml` describes the paid setup with a disk that keeps them.
+- **Lost sessions.** When the API answers 401, Genie's routes pass it on and the UI returns to sign-in with an explanation (`isSignedOut` in `web/src/lib/mcp.ts`, `sessionFetch` in `GenieApp.tsx`).
+- **Slow starts.** Opening Genie signed out calls the API's `/health` in the background, so the API starts waking while the visitor fills in the form.
+- **MCP address.** The sign-in page shows it, but only when it is a public `https` address.
+
 ## Deployment Notes
 
-- SQLite (`DB_PATH`, default `twiggy.db`) requires a persistent volume in production, or migration to Postgres for multi-instance deployments.
+- SQLite (`DB_PATH`, default `twiggy.db`) needs a persistent volume to keep data across restarts, or migration to Postgres for multi-instance deployments. The live demo runs without one; see above.
 - Rate limiting is in-memory per process and keyed on the connecting IP, so clients behind one proxy (such as Render's) share a limit; Genie's chat limit is also per instance, so on Vercel it is approximate; place behind a shared store (e.g., Redis) or reverse-proxy rate limiter when running multiple replicas.
 - Set `NODE_ENV=production` so Genie's session cookie uses `Secure`, and configure the variables listed in [README.md](README.md#environment-variables).
