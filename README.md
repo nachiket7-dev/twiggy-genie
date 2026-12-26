@@ -101,7 +101,7 @@ Groq's free plan has tight limits per minute and per day. The eval waits out the
 
 ### Eval results
 <!-- eval:start -->
-_This run is from before later fixes to search, the prompt and the grading. A fresh run is pending._
+This run is from before later fixes to search, the prompt and the grading, and it stopped at Groq's free daily limit. During those fixes, all 8 failed intents and 6 of the 7 extra scenarios passed when rechecked in small runs on the smaller `openai/gpt-oss-20b`. The seventh, an order above ₹2,000, was confirmed in the web app instead: its last eval runs hit a malformed tool call, since fixed, and then the daily limit. The table does not count these rechecks.
 
 Model `openai/gpt-oss-120b`, run 2026-12-26. Full transcripts: [evals/results.json](evals/results.json). **Partial run: 16 still to do.**
 
