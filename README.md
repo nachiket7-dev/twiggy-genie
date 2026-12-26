@@ -1,0 +1,104 @@
+# Twiggy Genie
+
+Food ordering API, MCP server and AI assistant that never offers a dish that breaks the user's diet or allergies. Built with Node, Express, SQLite, MCP, Next.js and the Vercel AI SDK.
+
+Needs **Node 22.13+** (for `node:sqlite`). Design and safety rules: [ARCHITECTURE.md](ARCHITECTURE.md).
+
+## Live URLs
+
+| Service | URL | Notes |
+| --- | --- | --- |
+| API and MCP server | _pending deploy_ | Health: `GET /health`. MCP: `POST /mcp` |
+| Genie web app | _pending deploy_ | Sign up with any email and an 8+ character password |
+
+## Run locally
+
+API and MCP server on `:3000`:
+```bash
+npm install
+npm run seed
+npm run dev
+```
+
+Genie on `:3001`, in a second terminal:
+```bash
+cp web/.env.example web/.env.local   # then set GROQ_API_KEY
+cd web && npm install && npm run dev
+```
+
+## Get a test token and try the MCP server
+
+```bash
+curl -X POST http://localhost:3000/api/eval/token \
+  -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru"}'
+```
+`budget` (rupees), `address`, `lat` and `lng` are optional. For the deployed API, replace `http://localhost:3000` with its URL.
+
+Then run `npx @modelcontextprotocol/inspector` and connect with:
+- **Transport:** Streamable HTTP
+- **URL:** `http://localhost:3000/mcp`
+- **Header:** `Authorization: Bearer <token>`
+
+Restaurants only take orders during their opening hours: 108 of 120 are open 10:00-23:00 IST, the other 12 are open 18:00-02:00 IST. Outside those hours `add_to_cart` answers "Restaurant is closed".
+
+## Deploy
+
+### Render
+1. Push this repo to GitHub.
+2. In Render, choose **New > Blueprint** and pick the repo. It reads [render.yaml](render.yaml).
+3. Enter `GROQ_API_KEY` when asked. Everything else is already set, including the private link from Genie to the API.
+4. Open `https://<twiggy-api>/health` and the Genie URL, then add both to the table above.
+
+`twiggy-api` uses a **paid** instance, because Render only attaches disks to paid instances and SQLite needs one to keep accounts and orders. `twiggy-genie` uses a free instance, which sleeps after 15 idle minutes and takes about a minute to wake.
+
+### Docker Compose
+```bash
+GROQ_API_KEY=gsk_... docker compose up --build -d
+```
+The API runs on `:3000` with its database in the `twiggy_data` volume, and Genie on `:3001`. The API seeds the database on first start only. Behind HTTPS, also set `COOKIE_SECURE=true`.
+
+### Environment variables
+
+| Variable | Service | Default | Purpose |
+| --- | --- | --- | --- |
+| `DB_PATH` | API | `twiggy.db` | SQLite file (`/data/twiggy.db` in containers) |
+| `PORT` | API | `3000` | HTTP port. Genie always uses `3001` |
+| `TOKEN_TTL_MS` | API | `604800000` (7 days) | Bearer token lifetime |
+| `AUTH_RATE_LIMIT` | API | `30` | Signup and login requests per window per IP |
+| `EVAL_TOKEN_RATE_LIMIT` | API | `120` | `/api/eval/token` requests per window per IP |
+| `AUTH_RATE_WINDOW_MS` | API | `60000` | Length of that window |
+| `TWIGGY_API_URL` | Genie, evals | `http://localhost:3000` | API address. `host:port` also works |
+| `GROQ_API_KEY` | Genie, evals | none | [Groq](https://console.groq.com/keys) key. Set this or `OPENAI_API_KEY` |
+| `OPENAI_API_KEY` | Genie, evals | none | OpenAI key, used when `GROQ_API_KEY` is empty |
+| `OPENAI_BASE_URL` | Genie, evals | OpenAI | With `OPENAI_API_KEY`, any other OpenAI-compatible provider that supports tool calling |
+| `GENIE_MODEL` | Genie, evals | `openai/gpt-oss-120b` on Groq, `gpt-6-luna` on OpenAI | Model id |
+| `CHAT_RATE_LIMIT` | Genie | `20` | Chat messages per user per minute, to cap the model bill |
+| `COOKIE_SECURE` | Genie | on in production | Set to `false` only for plain HTTP on localhost |
+
+## Tests and evals
+
+```bash
+npm test             # 36 tests, including the real dataset over MCP
+npm run typecheck
+npm run eval         # needs the API running and a key in web/.env.local
+```
+
+`npm run eval` runs all 40 intents from the assignment's `intents.json`, plus 7 multi-turn and adversarial scenarios, through the same model, prompt and tools as the chat. It checks every dish the agent saw or added against the raw dataset, not against the server's own filter. Run it between 10:00 and 23:00 IST, when restaurants are open. It rewrites the table below.
+
+Groq's free plan has tight limits per minute and per day. The eval waits out the per-minute limit. If it reaches the daily one, it saves its progress, and running it again continues from there.
+
+### Eval results
+<!-- eval:start -->
+_This run is from before later fixes to search, the prompt and the grading. A fresh run is pending._
+
+Model `openai/gpt-oss-120b`, run 2026-12-26. Full transcripts: [evals/results.json](evals/results.json). **Partial run: 16 still to do.**
+
+| Metric | Official intents | Extra scenarios |
+| --- | --- | --- |
+| Task success | 23/31 (74.2%) | 0/0 (0%) |
+| Constraint violations | 0 | 0 |
+| Avg tool calls | 1.74 | 0 |
+| Avg / p95 latency | 1598 / 3036 ms | 0 / 0 ms |
+| Total / avg cost | $0.02667 / $0.00086 | $0 / $0 |
+<!-- eval:end -->

@@ -1,0 +1,44 @@
+# Render Blueprint. The only value Render asks you for is GROQ_API_KEY.
+services:
+  - type: web
+    name: twiggy-api
+    runtime: docker
+    region: singapore # Both services must share a region to use the private network.
+    plan: 0.5c-512mb # Paid. Render only attaches disks to paid instances, and SQLite needs the disk.
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "3000"
+      - key: DB_PATH
+        value: /data/twiggy.db
+      - key: TOKEN_TTL_MS
+        value: "604800000"
+      - key: AUTH_RATE_LIMIT
+        value: "30"
+      - key: AUTH_RATE_WINDOW_MS
+        value: "60000"
+      - key: EVAL_TOKEN_RATE_LIMIT
+        value: "120"
+    disk:
+      name: twiggy-data
+      mountPath: /data
+      sizeGB: 1
+
+  - type: web
+    name: twiggy-genie
+    runtime: docker
+    region: singapore
+    plan: free # Sleeps after 15 idle minutes and takes about a minute to wake. Use 0.5c-512mb to avoid that.
+    rootDir: web
+    dockerfilePath: ./Dockerfile
+    envVars:
+      - key: PORT
+        value: "3001"
+      - key: TWIGGY_API_URL # host:port on the private network; web/src/lib/config.ts adds http://
+        fromService:
+          type: web
+          name: twiggy-api
+          property: hostport
+      - key: GROQ_API_KEY
+        sync: false

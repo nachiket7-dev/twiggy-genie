@@ -1,0 +1,43 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      - PORT=3000
+      - DB_PATH=/data/twiggy.db
+      - TOKEN_TTL_MS=${TOKEN_TTL_MS:-604800000}
+      - AUTH_RATE_LIMIT=${AUTH_RATE_LIMIT:-30}
+      - AUTH_RATE_WINDOW_MS=${AUTH_RATE_WINDOW_MS:-60000}
+      - EVAL_TOKEN_RATE_LIMIT=${EVAL_TOKEN_RATE_LIMIT:-120}
+    volumes:
+      - twiggy_data:/data
+    ports:
+      - "3000:3000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  genie:
+    build:
+      context: ./web
+      dockerfile: Dockerfile
+    environment:
+      - PORT=3001
+      - TWIGGY_API_URL=http://api:3000
+      - GROQ_API_KEY=${GROQ_API_KEY:-} # set this or OPENAI_API_KEY
+      - OPENAI_API_KEY=${OPENAI_API_KEY:-}
+      - OPENAI_BASE_URL=${OPENAI_BASE_URL:-}
+      - GENIE_MODEL=${GENIE_MODEL:-}
+      - CHAT_RATE_LIMIT=${CHAT_RATE_LIMIT:-20}
+      - COOKIE_SECURE=${COOKIE_SECURE:-false} # plain http on localhost; set to true behind https
+    ports:
+      - "3001:3001"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  twiggy_data:
