@@ -9,7 +9,7 @@ Needs **Node 22.13+** (for `node:sqlite`). Design and safety rules: [ARCHITECTUR
 | Service | URL | Notes |
 | --- | --- | --- |
 | API and MCP server | _pending deploy_ | Health: `GET /health`. MCP: `POST /mcp` |
-| Genie web app | _pending deploy_ | Sign up with any email and an 8+ character password |
+| Genie web app | https://twiggy-genie-delta-rose.vercel.app | Sign up with any email and an 8+ character password |
 
 ## Run locally
 

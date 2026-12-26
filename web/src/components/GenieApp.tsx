@@ -194,6 +194,9 @@ function ChatWorkspace({
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, status]);
 
+  // If the model fails after its order card is confirmed, the order still stands, so its error would only mislead.
+  const orderJustPlaced = messages.at(-1)?.id.startsWith("order-") ?? false;
+
   const orderId = placedOrder?.order_id;
   const orderDone = placedOrder?.status === "DELIVERED" || placedOrder?.status === "CANCELLED";
   useEffect(() => {
@@ -464,7 +467,7 @@ function ChatWorkspace({
               </div>
             )}
 
-            {error && <div className="alert alert-err">{errorText(error)}</div>}
+            {error && !orderJustPlaced && <div className="alert alert-err">{errorText(error)}</div>}
             {confirmError && <div className="alert alert-err">{confirmError}</div>}
             <div ref={endRef} />
           </div>

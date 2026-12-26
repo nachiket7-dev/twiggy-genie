@@ -29,11 +29,11 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 
 ### Not yet tested
 - [ ] OpenAI as the provider.
-- [ ] The API on Render (`render.yaml`) and Genie on Vercel (`web/vercel.json`). Both were checked against the documentation, not deployed.
+- [ ] The deployed API's MCP server, called directly. Genie on Vercel works with it: a chat, an order placed with the button, and live status.
 
 ### Left to do
 - [ ] Start the API and run `npm run eval` between 10:00 and 23:00 IST. It replaces the outdated table in `README.md`. On Groq's free plan it may need a second run the next day.
-- [ ] Deploy the API to Render and Genie to Vercel, and add both URLs to `README.md`.
+- [ ] Add the Render URL to `README.md`.
 
 ## Key Commands
 ```bash

@@ -22,7 +22,7 @@ export function buildMcp(uid: string) {
       query: s().optional().describe("Words from a dish or restaurant name, e.g. \"paneer biryani\". Leave out unless the user named one."),
       cuisine: s().optional().describe("Leave out unless the user named a cuisine. One of: South Indian, North Indian, Chinese, Biryani, Street Food, Healthy, Desserts, Seafood"),
       veg_only: z.boolean().optional(), max_price: n().optional().describe("Rupees per dish"), min_rating: n().optional().describe("0 to 5"),
-      max_eta_min: n().optional().describe("Delivery time in minutes, preparation plus travel"), min_spice: n().optional(), max_spice: n().optional(),
+      max_eta_min: n().optional().describe("Delivery time in minutes, preparation plus travel"), min_spice: n().optional().describe("0 to 5. Use 3 when the user wants spicy"), max_spice: n().optional().describe("0 to 5. Use 1 when the user wants mild"),
     },
     { results: z.array(z.object({ restaurant_id: s(), name: s(), rating: n(), dishes: z.array(dish) })), note: s().optional() }, a => c.searchReport(uid, a));
   tool("get_menu", "Safe dishes of one restaurant", { restaurant_id: s() }, { restaurant: s(), open: z.boolean(), dishes: z.array(dish) }, a => c.menu(uid, a.restaurant_id));
