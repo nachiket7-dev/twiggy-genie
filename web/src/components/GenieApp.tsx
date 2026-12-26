@@ -599,7 +599,7 @@ function ChatWorkspace({
   );
 }
 
-export function GenieApp() {
+export function GenieApp({ mcpUrl }: { mcpUrl: string | null }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
   const [notice, setNotice] = useState<string | null>(null);
@@ -639,7 +639,7 @@ export function GenieApp() {
   }
 
   if (!profile) {
-    return <AuthView notice={notice} onAuthenticated={() => { setNotice(null); void loadSession(); }} />;
+    return <AuthView notice={notice} mcpUrl={mcpUrl} onAuthenticated={() => { setNotice(null); void loadSession(); }} />;
   }
 
   return <ChatWorkspace profile={profile} onLogout={() => setProfile(null)} onExpired={handleExpired} />;

@@ -5,7 +5,15 @@ import { useState, type FormEvent } from "react";
 const CITIES = ["Bengaluru", "Mumbai", "Delhi", "Hyderabad", "Pune", "Chennai"];
 const ALLERGENS = ["dairy", "egg", "gluten", "peanut", "shellfish", "soy", "tree_nut"];
 
-export function AuthView({ notice, onAuthenticated }: { notice: string | null; onAuthenticated: () => void }) {
+export function AuthView({
+  notice,
+  mcpUrl,
+  onAuthenticated,
+}: {
+  notice: string | null;
+  mcpUrl: string | null;
+  onAuthenticated: () => void;
+}) {
   const [mode, setMode] = useState<"login" | "signup">("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -176,6 +184,12 @@ export function AuthView({ notice, onAuthenticated }: { notice: string | null; o
             {loading ? "Please wait..." : mode === "login" ? "Log in" : "Create account"}
           </button>
         </form>
+
+        {mcpUrl && (
+          <p className="auth-note">
+            MCP server: <code>{mcpUrl}</code>
+          </p>
+        )}
       </div>
     </main>
   );
