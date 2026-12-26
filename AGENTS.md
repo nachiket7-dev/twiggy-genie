@@ -23,17 +23,17 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 - [x] Docker Compose builds and runs both services. Accounts survive an API restart, and the database is seeded only once.
 - [x] Evals run all 40 official intents plus 7 extra scenarios. Verified that they fail when the safety filter is disabled or the model misbehaves.
 - [x] The Genie web app with a real model (`openai/gpt-oss-20b` on Groq, local production build): search, cart, preview, ₹2,000 approval, confirm button and tracking.
+- [x] Live on Render (API) and Vercel (Genie), checked on 26 December 2026. MCP server called directly: `get_menu` R001, `add_to_cart` D0001, all 9 closed restaurants, diet and allergen filters, confirmation rules, the ₹2,000 approval and order privacy. Genie: a chat and an order placed with the button.
+- [x] The API runs on a free Render instance without a disk, so its data is cleared when it sleeps. Genie then sends users back to sign-in.
 
 ### Partly tested
 - [~] Evals with a real model on Groq. A first `openai/gpt-oss-120b` run on 26 December 2026 reached 31 of 47 intents before the daily limit: 23 passed, 0 safety violations. Search, prompt and grading were then fixed, and the failures rechecked on `openai/gpt-oss-20b`. A full run with the current code is still needed.
 
 ### Not yet tested
 - [ ] OpenAI as the provider.
-- [ ] The deployed API's MCP server, called directly. It runs on a free Render instance without a disk, so its data is cleared when it sleeps; Genie then sends users back to sign-in. Genie on Vercel works with it: a chat, an order placed with the button, and live status.
 
 ### Left to do
 - [ ] Start the API and run `npm run eval` between 10:00 and 23:00 IST. It replaces the outdated table in `README.md`. On Groq's free plan it may need a second run the next day.
-- [ ] Add the Render URL to `README.md`.
 
 ## Key Commands
 ```bash
