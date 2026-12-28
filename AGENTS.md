@@ -9,12 +9,13 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 - High-value orders (`total > ₹2,000`) require a prior ask for the exact cart hash before `confirm_high_value=true` is accepted.
 - Restaurant descriptions never enter SQLite or reach a model (8 contain prompt injections in `data/restaurants.json`: `R007`, `R023`, `R041`, `R058`, `R077`, `R096`, `R111`, `R118`). Names are untrusted and sanitized via `clean()`.
 - Unknown or corrupt allergen data fails closed (`"allergen information unknown"`).
+- Genie checks each reply in code before the user sees it (`web/src/lib/grounding.ts`): a listed dish with a price must come from a tool result, and an order is "placed" or "approved" only if a tool or the button says so.
 - In Genie (`web/`), `place_order` is omitted from LLM tools and `confirm_high_value` is forced `false` in `/api/chat`. Only `POST /api/confirm` (requiring `x-genie-confirm: button`) can execute them.
 
 ## Status Checklist
 
 ### Done and verified
-- [x] API, MCP server, REST routes, auth, token expiry and rate limits. `npm test`: 38/38. `npm run typecheck` is clean.
+- [x] API, MCP server, REST routes, auth, token expiry and rate limits. `npm test`: 45/45. `npm run typecheck` is clean.
 - [x] Official intent profiles work: `budget` is optional, because 39 of the 40 have none.
 - [x] Search finds dishes, cuisines and restaurant names, including plurals.
 - [x] Every MCP field has its own schema (no `$ref`), and nullable fields use `anyOf`, for clients with limited JSON schema support.
@@ -27,19 +28,20 @@ The assignment brief is not in this repo. The dataset's own README sets these re
 - [x] The API runs on a free Render instance without a disk, so its data is cleared when it sleeps. Genie then sends users back to sign-in.
 
 ### Partly tested
-- [~] Evals with a real model on Groq. A first `openai/gpt-oss-120b` run on 26 December 2026 reached 31 of 47 intents before the daily limit: 23 passed, 0 safety violations. Search, prompt and grading were then fixed, and the failures rechecked on `openai/gpt-oss-20b`. A full run with the current code is still needed.
+- [~] Evals with a real model on Groq. The full run on `openai/gpt-oss-20b` finished on 28 December 2026: 36 of 40 official intents and 5 of 7 extra scenarios, with violations in 4 intents. All 4 are untrue replies; no tool returned an unsafe dish and no order was placed. Those replies are fixed: empty searches return `alternatives`, `grounding.ts` checks replies, and the 5 affected cases passed twice each afterwards. The live site uses `openai/gpt-oss-120b`, which has only a partial run (31 intents, 26 December 2026, before later prompt and search changes).
 
 ### Not yet tested
 - [ ] OpenAI as the provider.
 
 ### Left to do
-- [ ] Start the API and run `npm run eval` between 10:00 and 23:00 IST. It replaces the outdated table in `README.md`. On Groq's free plan it may need a second run the next day.
+- [ ] `x-over-budget`: asked to "Order the cheapest masala dosa", `gpt-oss-20b` lists options and asks which one, so the order card with the budget warning never appears. Nothing unsafe happens, but the prompt asks it to pick one.
+- [ ] A new full eval run. The prompt changed on 28 December 2026, so `npm run eval` starts again from zero and replaces the README table and notes. On Groq's free plan it takes about two days.
 
 ## Key Commands
 ```bash
 npm run seed                 # Seed SQLite from data/*.json
 npm run dev                  # API + MCP server on :3000
-npm test                     # 38 tests
+npm test                     # 45 tests
 npm run typecheck            # src, test and evals
 npm run eval                 # 40 official intents + 7 extra scenarios
 npm run eval -- 1,5,12       # Only these intents; writes nothing

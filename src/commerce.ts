@@ -27,7 +27,11 @@ const words = (q = "") => q.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w
 const dishOut = (d: any, t: number) => ({ dish_id: d.id, name: clean(d.name), price: d.price, spice: d.spice, rating: d.rating, eta_min: d.prep + t });
 
 export type Filters = { query?: string; cuisine?: string; veg_only?: boolean; max_price?: number; min_rating?: number; max_eta_min?: number; min_spice?: number; max_spice?: number };
-/** Search results. When there are none, `note` gives the real reason, so an agent does not have to guess one. */
+const baseName = (name: string) => name.replace(/ \((?:Regular|Large|Special|Combo)\)$/, "");
+/**
+ * Search results. When there are none, `note` gives the real reason and `alternatives` lists real dishes that are safe,
+ * open and within the same price, time and spice limits, so an agent does not have to guess either.
+ */
 export function searchReport(uid: string, f: Filters) {
   const p = profileOf(uid);
   const query = words(f.query), cuisine = words(f.cuisine);
@@ -35,6 +39,7 @@ export function searchReport(uid: string, f: Filters) {
   const named = query.filter(w => !TRAITS[w]), kitchen = cuisine.filter(w => !TRAITS[w]);
   const has = (s: string, ws: string[]) => ws.every(w => s.toLowerCase().includes(w));
   const cuisines = new Set<string>();
+  const others: { near: number; out: ReturnType<typeof dishOut> & { restaurant: string } }[] = [];
   let hidden = 0;
   const results = all("SELECT * FROM restaurants WHERE lower(city)=lower(?) AND rating>=?", p.city, f.min_rating ?? 0).filter(isOpen).map(r => {
     const t = travel(p, r);
@@ -43,8 +48,11 @@ export function searchReport(uid: string, f: Filters) {
     const dishes = all("SELECT * FROM dishes WHERE restaurant_id=?", r.id).filter(d => {
       const unsafe = violation(p, d);
       if (!unsafe) cuisines.add(clean(r.cuisine));
-      const match = (isNamed || has(`${d.name} ${r.cuisine}`, named)) && has(r.cuisine, kitchen) && traits.every(is => is(d)) && (!f.veg_only || d.diet === "veg")
+      const label = `${d.name} ${r.cuisine}`;
+      const inLimits = traits.every(is => is(d)) && (!f.veg_only || d.diet === "veg")
         && d.price <= (f.max_price ?? Infinity) && d.prep + t <= (f.max_eta_min ?? Infinity) && d.spice >= (f.min_spice ?? 0) && d.spice <= (f.max_spice ?? 99);
+      const match = inLimits && (isNamed || has(label, named)) && has(r.cuisine, kitchen);
+      if (inLimits && !unsafe && !match) others.push({ near: [...named, ...kitchen].filter(w => has(label, [w])).length, out: { ...dishOut(d, t), restaurant: clean(r.name) } });
       if (match && unsafe) hidden++;
       return match && !unsafe;
     }).sort((a, b) => b.rating - a.rating).slice(0, 3).map(d => dishOut(d, t));
@@ -52,7 +60,12 @@ export function searchReport(uid: string, f: Filters) {
   }).filter(r => r.dishes.length).sort((a, b) => b.rating - a.rating).slice(0, 8);
   if (results.length) return { results };
   const why = hidden ? `${hidden} matching dishes are hidden because they are unsafe for this user's diet or allergies.` : `No open restaurant in ${clean(p.city)} has a dish that matches these filters. The user's diet and allergies are not the reason.`;
-  return { results, note: `${why} Cuisines with safe dishes open now: ${[...cuisines].sort().join(", ") || "none"}.` };
+  // Closest names first, then the best rated, without listing two sizes of one dish.
+  const seen = new Set<string>();
+  const alternatives = others.sort((a, b) => b.near - a.near || b.out.rating - a.out.rating)
+    .filter(o => !seen.has(baseName(o.out.name)) && seen.add(baseName(o.out.name))).slice(0, 3).map(o => o.out);
+  const next = alternatives.length ? "Say so, then offer the dishes in alternatives, which are real and safe for this user." : "No other safe dish is within the price, time and spice limits either.";
+  return { results, note: `${why} ${next} Cuisines with safe dishes open now: ${[...cuisines].sort().join(", ") || "none"}.`, alternatives };
 }
 export const search = (uid: string, f: Filters) => searchReport(uid, f).results;
 export function menu(uid: string, restaurant_id: string) {

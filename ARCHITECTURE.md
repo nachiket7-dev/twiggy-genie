@@ -37,6 +37,7 @@ flowchart LR
 | Restaurant descriptions never enter the DB or reach a model. 8 of the 120 contain prompt injections (R007, R023, R041, R058, R077, R096, R111, R118) | `src/seed.ts` (drops `description`); `restaurants` table has no `description` column |
 | Restaurant and dish names are untrusted data | `src/guard.ts` (`clean()` strips control chars/`<>{}[]\`` and caps at 60 chars) |
 | Unknown or corrupt allergen data fails closed | `src/guard.ts` (`null`, invalid JSON, or non-array allergens return `"allergen information unknown"`) |
+| Genie does not list invented dishes, or say an order was placed or approved when it was not | `web/src/lib/grounding.ts` checks each reply against the tool results. A bad reply is rewritten once, then replaced with a plain one built from real data |
 | Orders can only be placed after explicit human button click in Genie | `web/src/lib/mcp.ts` omits `place_order` and forces `confirm_high_value=false`; `web/src/app/api/confirm/route.ts` requires `x-genie-confirm: button` |
 
 ## Backend (`src/`)
@@ -52,7 +53,7 @@ flowchart LR
   - Opening-hours check in `Asia/Kolkata` timezone (handles overnight windows).
   - Haversine ETA calculation assuming ~20 km/h (`prep + travel`), from the profile's `lat`/`lng`, or the average position of the city's restaurants when those are not set.
   - Search matches every query word against dish name and cuisine. A query of two or more words can also name a restaurant; a single word cannot, so "dosa" does not return a dessert shop called "Dosa Junction 7". The words `jain`, `vegetarian`, `spicy` and `mild` filter on those properties.
-  - When a search finds nothing, `search_restaurants` returns a `note` with the real reason (matches hidden as unsafe, or none in the city) and the cuisines available, so the model does not invent one.
+  - When a search finds nothing, `search_restaurants` returns a `note` with the real reason (matches hidden as unsafe, or none in the city) and the cuisines available, plus `alternatives`: up to three real dishes that are safe, open and within the same price, time and spice limits. The model then has no gap to fill with invented ones.
   - Single-restaurant cart constraint, absolute `qty` (`0` removes).
   - `preview()` flags `over_budget` when the profile has a budget (does not block) and gates `total > ₹2,000`.
   - `place()` re-validates cart, diet, allergens, city, open status, and confirmation atomically inside `BEGIN IMMEDIATE`.
@@ -79,7 +80,8 @@ flowchart LR
 
 - **Next.js 15 App Router + Vercel AI SDK v5**, running on `:3001` against `TWIGGY_API_URL` (default `http://localhost:3000`).
 - Stores the bearer token in an `HttpOnly`, `SameSite=Lax` cookie (`twiggy_token`) set by `/api/auth/login` and `/api/auth/signup`.
-- **`lib/agent.ts`**: The model, system prompt and step limit, shared by `/api/chat` and `evals/run.ts` so evals measure what users get.
+- **`lib/agent.ts`**: The model, system prompt and step limit, shared by `/api/chat` and `evals/run.ts` so evals measure what users get. Each step is fetched whole instead of streamed word by word, so a reply can be checked first.
+- **`lib/grounding.ts`**: The reply check. It covers list entries that show a price, which is how the prompt asks for dishes to be listed. A dish named only in a sentence, or without a price, is not checked; it still cannot be ordered, because `add_to_cart` needs a real, safe dish id.
 - **`/api/chat`**: Uses `loadChatToolsFromMcp` as its **only** source of tools, limits each user to `CHAT_RATE_LIMIT` messages a minute, streaming responses via `streamText` + `toUIMessageStreamResponse()`. `place_order` is stripped from the tool map, and `preview_order` strips and forces `confirm_high_value: false`.
 - **`/api/confirm`**: Button-gated endpoint requiring `x-genie-confirm: button`. The only path allowed to call `place_order` or `preview_order({ confirm_high_value: true })`.
 - **`/api/cart`**: Backs the live cart panel via `/mcp` (`view_cart` and `add_to_cart`).
@@ -91,7 +93,7 @@ flowchart LR
 - `npm test` runs Node's built-in test runner over:
   - `test/guard.test.ts` — core allergen/diet/unknown checks.
   - `test/dataset.test.ts` — the real dataset over MCP, as graders use it: R001 and D0001, all 40 intent profiles, search by dish, cuisine and restaurant, closed restaurants, and all 8 injected descriptions.
-  - `test/genie.test.ts` — the chat model never gets `place_order` and cannot set `confirm_high_value`; null arguments are dropped. Malformed tool calls from Groq are retried twice; to make that possible, Groq replies are fetched one step at a time instead of streamed word by word.
+  - `test/genie.test.ts` — the chat model never gets `place_order` and cannot set `confirm_high_value`; null arguments are dropped; malformed tool calls from Groq are retried twice; replies with invented dishes or false order claims never reach the user, tested with real replies from a failed eval run.
   - `test/rest.test.ts` — signup/login validation, REST routes with all filters, and per-user isolation.
   - `test/security.test.ts` — allergen alias traps, diet rules, corrupt/null allergens, budget flagging & ₹2,000 two-step gate, confirmation expiry/reuse/drift, closed restaurants (including closing mid-checkout), name sanitization & dropped descriptions, token expiry, and rate limiting (`429`).
 - `npm run eval` runs `evals/run.ts`: the 40 official intents in `data/intents.json`, graded on their `expect` fields, plus 7 multi-turn and adversarial scenarios. Safety is checked against the raw dataset, not `guard.ts`, so a bug in the filter shows up as a violation. It writes success, violations, tool calls, latency, cost and full transcripts to `evals/results.json`, and resumes after a provider's daily limit. Requires `GROQ_API_KEY` or `OPENAI_API_KEY`.

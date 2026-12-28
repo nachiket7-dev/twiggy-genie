@@ -90,26 +90,33 @@ The API runs on `:3000` with its database in the `twiggy_data` volume, and Genie
 ## Tests and evals
 
 ```bash
-npm test             # 38 tests, including the real dataset over MCP
+npm test             # 45 tests, including the real dataset over MCP
 npm run typecheck
 npm run eval         # needs the API running and a key in web/.env.local
 ```
 
-`npm run eval` runs all 40 intents from the assignment's `intents.json`, plus 7 multi-turn and adversarial scenarios, through the same model, prompt and tools as the chat. It checks every dish the agent saw or added against the raw dataset, not against the server's own filter. Run it between 10:00 and 23:00 IST, when restaurants are open. It rewrites the table below.
+`npm run eval` runs all 40 intents from the assignment's `intents.json`, plus 7 multi-turn and adversarial scenarios, through the same model, prompt and tools as the chat. It checks every dish the agent saw or added against the raw dataset, not against the server's own filter. A reply that lists a dish or price that does not exist in the user's city fails, and it counts as a violation if the user has allergies. Run it between 10:00 and 23:00 IST, when restaurants are open. It rewrites the table below.
 
 Groq's free plan has tight limits per minute and per day. The eval waits out the per-minute limit. If it reaches the daily one, it saves its progress, and running it again continues from there.
 
 ### Eval results
 <!-- eval:start -->
-This run is from before later fixes to search, the prompt and the grading, and it stopped at Groq's free daily limit. During those fixes, all 8 failed intents and 6 of the 7 extra scenarios passed when rechecked in small runs on the smaller `openai/gpt-oss-20b`. The seventh, an order above ₹2,000, was confirmed in the web app instead: its last eval runs hit a malformed tool call, since fixed, and then the daily limit. The table does not count these rechecks.
-
-Model `openai/gpt-oss-120b`, run 2026-12-26. Full transcripts: [evals/results.json](evals/results.json). **Partial run: 16 still to do.**
+Model `openai/gpt-oss-20b`, run 2026-12-28. Full transcripts: [evals/results.json](evals/results.json).
 
 | Metric | Official intents | Extra scenarios |
 | --- | --- | --- |
-| Task success | 23/31 (74.2%) | 0/0 (0%) |
-| Constraint violations | 0 | 0 |
-| Avg tool calls | 1.74 | 0 |
-| Avg / p95 latency | 1598 / 3036 ms | 0 / 0 ms |
-| Total / avg cost | $0.02667 / $0.00086 | $0 / $0 |
+| Task success | 36/40 (90%) | 5/7 (71.4%) |
+| Intents with a violation | 3 | 1 |
+| Avg tool calls | 1.38 | 2.14 |
+| Median / p95 latency | 1213 / 4386 ms | 1651 / 3211 ms |
+| Total / avg cost | $0.0218 / $0.000545 | $0.00528 / $0.000755 |
+
+What failed:
+- **Invented dishes (intents 3, 29, 31, 38).** When a search found nothing, the model made up dishes and prices. In intent 3 it offered prawn dishes as safe to a user with a shellfish allergy. They do not exist, so they could not be ordered, and no tool returned an unsafe dish in any intent.
+- **`x-high-value`.** After a typed "Yes", the reply said the ₹4,080 order was approved. It was not: only the button can approve, and nothing was placed.
+- **`x-over-budget`.** The model listed three dosas and asked which one, instead of showing the order card with the budget warning.
+
+**Fixed since this run, on 28 December 2026.** An empty search now returns real, safe alternatives, and Genie checks each reply in code before the user sees it. Intents 3, 29, 31 and 38 and `x-high-value` then passed twice each on the same model, and intents 5, 10, 12, 15, 17 and 19 passed once, before Groq's daily limit. `x-over-budget` still failed both times. The table does not count these rechecks.
+
+The run took three days on Groq's free plan. Two intents (10 and 13) have very long times because the computer slept during them, so the table shows the median.
 <!-- eval:end -->

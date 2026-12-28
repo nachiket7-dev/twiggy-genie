@@ -94,6 +94,28 @@ describe("supplied dataset over MCP", () => {
     assert.match((await soy.call("search_restaurants", { cuisine: "Chinese" })).data.note, /hidden because they are unsafe/);
   });
 
+  it("offers real, safe alternatives within the user's limits when nothing matches", async () => {
+    const profile = { diet: "nonveg", allergens: ["shellfish"], city: "Chennai" };
+    const chennai = await mcpFor(profile);
+    const prawn = (await chennai.call("search_restaurants", { query: "prawn curry", max_price: 300, max_eta_min: 60 })).data;
+    assert.deepEqual(prawn.results, []);
+    assert.equal(prawn.alternatives.length, 3);
+    for (const c of ["Chennai", "Pune", "Mumbai"]) {
+      const { alternatives } = (await (await mcpFor({ ...profile, city: c })).call("search_restaurants", { query: "prawn curry", cuisine: "Seafood" })).data;
+      assert.equal(new Set(alternatives.map((a: any) => a.name.replace(/ \((Regular|Large|Special|Combo)\)$/, ""))).size, alternatives.length, "never two sizes of one dish");
+    }
+    assert.match(prawn.note, /offer the dishes in alternatives/);
+    for (const a of prawn.alternatives) {
+      const d = dishes.get(a.dish_id)!;
+      assert.ok(d.allergens && !d.allergens.includes("shellfish"), a.name);
+      assert.ok(a.price <= 300 && a.eta_min <= 60 && restaurants.some(r => r.id === d.restaurant_id && r.city === "Chennai" && r.is_open), a.name);
+    }
+    const none = (await chennai.call("search_restaurants", { query: "prawn curry", max_price: 1 })).data;
+    assert.deepEqual(none.alternatives, []);
+    assert.match(none.note, /No other safe dish/);
+    assert.equal((await chennai.call("search_restaurants", {})).data.alternatives, undefined, "only when nothing matched");
+  });
+
   it("refuses orders from every restaurant with is_open false", async () => {
     for (const r of restaurants.filter(r => !r.is_open)) {
       const { call } = await mcpFor({ ...BLR, city: r.city });
